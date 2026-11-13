@@ -4,7 +4,9 @@ This extension targets the workspace selected when it opens and supports the mai
 setup flow:
 
 - **Prerequisites** — Check for Git, Node.js, Python 3, GitHub CLI, pre-commit, and the GitHub
-  Copilot CLI. The extension reports missing tools but does not install them.
+  Copilot CLI. On macOS with Homebrew detected, missing tools have per-tool Install buttons. Each
+  button asks for confirmation and runs the fixed Homebrew command in a visible terminal.
+  Windows/Linux and macOS without Homebrew continue to show install guidance.
 - **Stack questionnaire** — Save stack answers in VS Code workspace state and use the Jira answer
   to show the optional Jira step.
 - **Repositories** — List repositories through authenticated `gh`, assign core/worker tiers, preview

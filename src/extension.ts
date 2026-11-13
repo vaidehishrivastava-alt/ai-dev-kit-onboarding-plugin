@@ -16,7 +16,7 @@ import {
   writeSensors,
 } from "./onboarding";
 import type { PreCommitValues } from "./preCommit";
-import { checkPrerequisites } from "./prerequisites";
+import { checkPrerequisites, getPrerequisiteInstallCommand } from "./prerequisites";
 import { isProfileAnswers, type ProfileAnswers } from "./profile";
 import { cloneRepos, listGithubRepos, type ReposConfig } from "./repos";
 import type { SensorRow } from "./sensors";
@@ -38,6 +38,7 @@ type WebviewRequest = {
   config?: unknown;
   rows?: unknown;
   org?: string;
+  toolId?: string;
   profile?: unknown;
   confirmations?: unknown;
 };
@@ -100,7 +101,8 @@ function isRequest(value: unknown): value is WebviewRequest {
     (message.currentHash === undefined || typeof message.currentHash === "string") &&
     (message.currentExists === undefined || typeof message.currentExists === "boolean") &&
     (message.proposedHash === undefined || typeof message.proposedHash === "string") &&
-    (message.org === undefined || typeof message.org === "string")
+    (message.org === undefined || typeof message.org === "string") &&
+    (message.toolId === undefined || typeof message.toolId === "string")
   );
 }
 
@@ -158,6 +160,36 @@ async function handleMessage(
       case "checkPrerequisites":
         result = checkPrerequisites();
         break;
+      case "installPrerequisite": {
+        if (typeof message.toolId !== "string") throw new Error("Choose a prerequisite to install.");
+        const command = getPrerequisiteInstallCommand(message.toolId);
+        if (!command) {
+          throw new Error("One-click installation is only available on macOS when Homebrew is installed.");
+        }
+        const labels: Record<string, string> = {
+          git: "Git",
+          node: "Node.js",
+          python3: "Python 3",
+          gh: "GitHub CLI",
+          "pre-commit": "pre-commit",
+          copilot: "GitHub Copilot CLI",
+        };
+        const label = labels[message.toolId];
+        if (!label) throw new Error("Unknown prerequisite.");
+        const action = await vscode.window.showWarningMessage(
+          `Install ${label} with Homebrew? The command will run in a visible integrated terminal.`,
+          { modal: true },
+          `Install ${label}`,
+        );
+        if (!action) throw new Error("Installation cancelled.");
+        const terminal = vscode.window.createTerminal({
+          name: `AI Dev Kit: Install ${label}`,
+        });
+        terminal.show(true);
+        terminal.sendText(command, true);
+        result = { message: `Started installing ${label} in the integrated terminal. Check again after the command finishes.` };
+        break;
+      }
       case "getProfile":
         result = context.workspaceState.get("profileAnswers", null);
         break;

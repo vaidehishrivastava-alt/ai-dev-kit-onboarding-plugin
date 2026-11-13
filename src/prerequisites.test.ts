@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkPrerequisites } from "./prerequisites";
+import { checkPrerequisites, getPrerequisiteInstallCommand } from "./prerequisites";
 
 test("reports required tools and accepts either Copilot CLI installation", () => {
   const tools = checkPrerequisites((command, args) => {
@@ -35,4 +35,34 @@ test("detects Copilot via the gh extension when standalone CLI is absent", () =>
 test("reports missing tools without claiming they are installed", () => {
   const tools = checkPrerequisites(() => false);
   assert.ok(tools.every((tool) => !tool.installed));
+});
+
+test("provides fixed Homebrew install commands for missing macOS prerequisites", () => {
+  const tools = checkPrerequisites(
+    (command, args) => command === "/opt/homebrew/bin/brew" && args[0] === "--version",
+    "darwin",
+  );
+
+  assert.deepEqual(
+    tools.map((tool) => tool.installCommand),
+    [
+      "/opt/homebrew/bin/brew install git",
+      "/opt/homebrew/bin/brew install node",
+      "/opt/homebrew/bin/brew install python",
+      "/opt/homebrew/bin/brew install gh",
+      "/opt/homebrew/bin/brew install pre-commit",
+      "/opt/homebrew/bin/brew install --cask copilot-cli",
+    ],
+  );
+});
+
+test("does not offer package-manager installs off macOS or for unknown tools", () => {
+  assert.equal(getPrerequisiteInstallCommand("git", "linux", "brew"), undefined);
+  assert.equal(getPrerequisiteInstallCommand("unknown", "darwin", "brew"), undefined);
+});
+
+test("shows Homebrew setup guidance when macOS has no detected Homebrew", () => {
+  const tools = checkPrerequisites(() => false, "darwin");
+  assert.ok(tools.every((tool) => !tool.installCommand));
+  assert.match(tools[0]!.installHint, /https:\/\/brew\.sh/);
 });

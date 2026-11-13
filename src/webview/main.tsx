@@ -27,7 +27,13 @@ type ReposConfig = { github: { org: string; protocol: "ssh" | "https" }; repos: 
 type SensorRow = { pattern: string; command: string; cwd: string };
 type JiraValues = { baseUrl: string; email: string; apiToken: string; boardId: string; projectKey: string };
 type JiraPreview = { files: Array<{ relPath: string; exists: boolean; currentHash: string; proposedHash: string; diff: string }> };
-type Prerequisite = { id: string; label: string; installHint: string; installed: boolean };
+type Prerequisite = {
+  id: string;
+  label: string;
+  installHint: string;
+  installed: boolean;
+  installCommand?: string;
+};
 type HostResponse = { type: "response"; requestId: string; result?: unknown; error?: string };
 type VsCodeApi = { postMessage(message: unknown): void };
 
@@ -363,6 +369,8 @@ function PrerequisitesStep() {
   const [tools, setTools] = useState<Prerequisite[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [installing, setInstalling] = useState(false);
 
   async function check() {
     setLoading(true);
@@ -380,13 +388,28 @@ function PrerequisitesStep() {
     void check();
   }, []);
 
+  async function install(tool: Prerequisite) {
+    setInstalling(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await request<{ message: string }>("installPrerequisite", { toolId: tool.id });
+      setNotice(result.message);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setInstalling(false);
+    }
+  }
+
   const missing = tools.filter((tool) => !tool.installed);
 
   return (
     <section className="card">
       <h2>Prerequisites check</h2>
       <p className="muted">
-        Checks the tools used by the starter kit. Nothing is installed or changed by this check.
+        Checks the tools used by the starter kit. Missing tools can be installed with Homebrew on
+        macOS after confirmation.
       </p>
       {loading ? (
         <p className="muted">Checking tools available to VS Code…</p>
@@ -401,6 +424,11 @@ function PrerequisitesStep() {
                   {!tool.installed && <p className="hint">{tool.installHint}</p>}
                 </div>
                 <span>{tool.installed ? "Available" : "Missing"}</span>
+                {!tool.installed && tool.installCommand && (
+                  <button disabled={installing} onClick={() => void install(tool)}>
+                    {installing ? "Starting…" : "Install"}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -416,6 +444,7 @@ function PrerequisitesStep() {
         </>
       )}
       {error && <p className="message error" role="alert">{error}</p>}
+      {notice && <p className="message success" role="status">{notice}</p>}
     </section>
   );
 }
@@ -1043,7 +1072,7 @@ style.textContent = `
   .step-nav { display: flex; gap: 8px; margin: 20px 0; flex-wrap: wrap; }
   .step-nav button.active { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
   .tool-list { list-style: none; padding: 0; }
-  .tool-list li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--vscode-panel-border); }
+  .tool-list li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; align-items: start; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--vscode-panel-border); }
   .tool-list p { margin: 4px 0 0; }
   .tool-ready { color: var(--vscode-testing-iconPassed); }
   .tool-missing { color: var(--vscode-editorWarning-foreground); }
