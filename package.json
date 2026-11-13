@@ -2,7 +2,7 @@
   "name": "ai-dev-kit-onboarding",
   "displayName": "AI Dev Kit Onboarding",
   "description": "Configure AI Dev Kit files in the current VS Code workspace.",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "publisher": "ai-dev-kit",
   "license": "UNLICENSED",
   "repository": {
